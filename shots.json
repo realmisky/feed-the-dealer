@@ -1,0 +1,6 @@
+[
+  { "name": "01-title.jpg", "query": "?demo=title" },
+  { "name": "02-table.jpg", "query": "?demo=table" },
+  { "name": "03-win.jpg", "query": "?demo=win" },
+  { "name": "04-loss.jpg", "query": "?demo=loss" }
+]
