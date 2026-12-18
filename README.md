@@ -24,13 +24,24 @@ them again, aimed at you.
   feed heals, Jinx hits harder every third turn, Sable punishes guarding,
   Ledger taxes rich players, Bramble pricks five-card plays, and THE HOUSE
   halves your weakness bonus.
-- **158 gameplay features** (cosmetics not counted): 9 poker hands, 38 combo
-  rules (Chain, Suit Sync, Rainbow, Sequence, Mirror, weakness, FULL FEAST,
-  foil, the wild Stray, the Cursed Crumb, Hunger, steal-back, 3 family set
-  bonuses, 12 pattern combos like Royal Court / Lowball / Bookends /
-  Monochrome / Staircase, 7 feed combos like Spicy / Sweet / Royal / Ladder
-  Feed, 4 guard combos like Iron Wall / Feather Guard / Overguard),
-  30 charms with 8 synergy pairs, 11 boss relics, 20 achievements,
+- **104 named combo rules**, counted literally from the combo tables:
+  24 pattern combos (Royal Court, Lowball, Bookends, Monochrome, Twin
+  Peaks, Wheelhouse, Broadway, Near Miss, Solo Artist...), 6 suit combos
+  (Heartfelt, Spadework, Diamond Dust, Club Sandwich, Red Carpet, Black
+  Tie), 6 rank combos (Lucky Seven, Eight Ball, Tenpin, Ace High Club...),
+  17 feed combos (Poisoned / Matched / Spicy / Sweet / Royal / Ladder Feed,
+  Bitter Greens, Diamond Dump, Rainbow Feed, Mono Feed, Joker's Joke...),
+  12 guard combos (Perfect Guard, Iron Wall, Feather Guard, Overguard,
+  Twin Shields, Mono Guard, Last Stand...), 6 chain combos (Tier Leap,
+  Steady Climb, Echo Play, Cold Open, Comeback Plate, Finishing Touch),
+  6 charm-synergy combos (Clockwork Waltz, Velvet Banquet, Soup Kitchen,
+  Iron Apron, Pepper Glaze, Napkin Ring), 12 dealer-counter combos (one
+  named answer per dealer, Mouse Trap to House Rules) and 15 system
+  combos (Chain, Suit Sync, Rainbow, Sequence, Mirror, Weakness, FULL
+  FEAST, Foil, The Stray, Cursed Crumb, Hunger, Steal-Back, 3 family set
+  bonuses). Every combo has a real trigger and effect, listed in the
+  in-game Playbook. On top of that: 9 poker hands, 30 charms with 8
+  synergy pairs, 11 boss relics, 20 achievements,
   9 between-duel events, a between-duel shop (heal, discard, smith, wager,
   sculpt, tip, bribe, train, reroll, loan shark, bank interest, overkill
   gold), Endless / Boss Rush / Puzzle Duel / Gauntlet modes, Ascension 1-4,
