@@ -222,7 +222,10 @@ window.FTD = window.FTD || {};
     var d = G.duel, run = G.run;
     return {
       charms: charmSet(run), relics: relicSet(run), smith: run.smith,
-      chain: d.chain, lastTier: d.lastTier,
+      chain: d.chain, lastTier: d.lastTier, lastHandKey: d.lastHandKey || null,
+      plays: d.plays || 0, turn: d.turn, dealerId: d.dealer.id,
+      playerHp: run.hp, playerMaxHp: run.maxHp, dealerHp: d.dealerHp,
+      gold: run.gold, discardsLeft: d.discardsLeft, stashCount: d.stash.length,
       dealer: { weak: d.weakNow }, lockedSuit: d.lockedSuit,
       houseEdge: d.dealer.gimmick === 'houseedge',
       setBonus: familyCounts(run),
@@ -267,7 +270,7 @@ window.FTD = window.FTD || {};
     G.duel = {
       dealer: dealer, dealerHp: dealer.hp, dealerMax: dealer.hp,
       hand: [], dealerHand: [], stash: [], deck: deck, dealerDeck: dealerDeck,
-      discardsLeft: discards, chain: 0, lastTier: null, hunger: 0,
+      discardsLeft: discards, chain: 0, lastTier: null, lastHandKey: null, plays: 0, hunger: 0,
       poisonCut: 0, tipCut: (run.tipNext ? 2 : 0) + (run.bribeNext ? 3 : 0),
       cursedCut: 0, guardCards: 0,
       block: 0, turn: 1, intent: null, weakNow: dealer.weak,
@@ -481,6 +484,15 @@ window.FTD = window.FTD || {};
     }
     d.chain = scored.feast ? 0 : scored.chainAfter;
     d.lastTier = scored.def.tier;
+    d.lastHandKey = scored.def.key;
+    d.plays = (d.plays || 0) + 1;
+    // Combo side effects (heal / gold / intent cut / discard refund).
+    if (scored.effects) {
+      if (scored.effects.heal) run.hp = Math.min(run.maxHp, run.hp + scored.effects.heal);
+      if (scored.effects.gold) run.gold += scored.effects.gold;
+      if (scored.effects.intentCut) d.poisonCut += scored.effects.intentCut;
+      if (scored.effects.refund) d.discardsLeft += scored.effects.refund;
+    }
     removeFromHand(cards);
     G.selected.clear();
     updateHUD();
@@ -501,6 +513,14 @@ window.FTD = window.FTD || {};
     var d = G.duel, run = G.run;
     var value = F.guardValue(cards, scoreCtx());
     d.block += value;
+    var guardFx = F.detectGuardCombos(cards, scoreCtx());
+    if (guardFx.heal) run.hp = Math.min(run.maxHp, run.hp + guardFx.heal);
+    if (guardFx.gold) run.gold += guardFx.gold;
+    if (guardFx.keys.length) {
+      logLine('Guard combos: ' + guardFx.keys.map(function (k) {
+        return F.comboByKeyAny(k).name;
+      }).join(', ') + '.');
+    }
     d.guardCards = cards.length;
     if (cards.length >= 4) {
       F.unlockAchievement('ironwall');
@@ -554,7 +574,7 @@ window.FTD = window.FTD || {};
     var charms = charmSet(run);
     var vanish = charms.magnet && !d.magnetUsed;
     var thief = d.dealer.gimmick === 'thief' && !d.thiefUsed && !vanish;
-    var combo = F.feedCombo(cards);
+    var combo = F.feedCombo(cards, scoreCtx());
     F.sound.discard(0.3);
     if (vanish) {
       d.magnetUsed = true;
@@ -663,6 +683,17 @@ window.FTD = window.FTD || {};
         d.feedRefundUsed = true;
         d.discardsLeft++;
         F.ui.toast('Synergy: feed combo refunds a discard.');
+      }
+      if (combo.keys && combo.keys.length) {
+        fed = true;
+        var ffx = combo.effects;
+        if (ffx.heal) run.hp = Math.min(run.maxHp, run.hp + feedHeal(ffx.heal));
+        if (ffx.gold) run.gold += ffx.gold;
+        if (ffx.intentCut) d.poisonCut += ffx.intentCut;
+        if (ffx.refund) d.discardsLeft += ffx.refund;
+        logLine('Feed combos: ' + combo.keys.map(function (k) {
+          return F.comboByKeyAny(k).name;
+        }).join(', ') + '.');
       }
       if (!fed) logLine('He pockets your discards. They are in his stash, face up.');
       await sleep(480);
@@ -1517,7 +1548,7 @@ window.FTD = window.FTD || {};
                    tutCard(6, 'clubs'), tutCard(2, 'spades')],
       stash: [], deck: F.buildPlayerDeck(F.makeRng(99)),
       dealerDeck: F.buildDealerDeck(F.makeRng(98)),
-      discardsLeft: 3, chain: 0, lastTier: null, hunger: 0,
+      discardsLeft: 3, chain: 0, lastTier: null, lastHandKey: null, plays: 0, hunger: 0,
       poisonCut: 0, tipCut: 0, cursedCut: 0, block: 0, turn: 1,
       intent: null, weakNow: 'hearts', lockedSuit: null, suitPlayed: {},
       thiefUsed: false, thiefBonus: 0, titheDebt: 0, phase2: false,
@@ -1830,9 +1861,9 @@ window.FTD = window.FTD || {};
     run.duelIndex = 10;
     run.stats.wins = 10;
     G.run = run;
-    var auditor = Object.assign({}, F.DEALERS[10], { hp: 120, maxHp: 120 });
+    var auditor = Object.assign({}, F.DEALERS[10], { hp: 126, maxHp: 126 });
     G.duel = {
-      dealer: auditor, dealerHp: 63, dealerMax: 120,
+      dealer: auditor, dealerHp: 63, dealerMax: 126,
       hand: [F.makeCard(14, 'hearts'), F.makeCard(13, 'hearts'), F.makeCard(12, 'hearts'),
              F.makeCard(11, 'hearts'), F.makeCard(10, 'hearts'), F.makeCard(9, 'spades'),
              F.makeCard(4, 'clubs'), F.makeCard(2, 'diamonds', { cursed: true })],

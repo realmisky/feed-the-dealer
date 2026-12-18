@@ -111,7 +111,7 @@ window.FTD = window.FTD || {};
             '<div class="how-line">Discard to dig for better cards. Careful: the dealer <b>pockets your discards</b> and plays them back.</div>' +
             '<div class="how-line">His intent is face up. <b>Guard</b> to block it, or race him down first.</div>' +
             '<div class="how-line">Beat twelve dealers, take their charms, and starve <b>THE HOUSE</b>.</div>' +
-            '<div class="how-line"><b>' + (F.COMBOS.length + F.FEED_COMBOS.length + F.GUARD_COMBOS.length + 7) +
+            '<div class="how-line"><b>' + F.comboTotal() +
               ' combo rules</b> · ' + F.CHARMS.length + ' charms · ' + F.RELICS.length +
               ' relics · ' + F.ACHIEVEMENTS.length + ' achievements · ' +
               F.GIMMICKS.length + ' dealer gimmicks</div>' +
@@ -515,6 +515,13 @@ window.FTD = window.FTD || {};
 
     // ---------- playbook ----------
     showPlaybook: function (run) {
+      function comboSection(title, list) {
+        return '<h3 class="display" style="letter-spacing:2px;color:var(--accent);margin:20px 0 8px">' +
+          title + ' (' + list.length + ')</h3>' +
+          '<table class="chart">' + list.map(function (c) {
+            return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.desc) + '</td></tr>';
+          }).join('') + '</table>';
+      }
       var rows = F.HANDS.slice().reverse().map(function (h) {
         return '<tr><td>' + h.name + '</td><td class="num">' + h.chips + ' chips</td>' +
           '<td class="num">x ' + h.mult + ' mult</td></tr>';
@@ -543,21 +550,18 @@ window.FTD = window.FTD || {};
         'in the reveal as he strikes. Your discards sit in his stash face up, drawn first.</p>' +
         '<p><b>Combos:</b> Chain +1 Mult per rising tier (cap +3, then FULL FEAST x1.4). ' +
         'Suit Sync +1 for three of a suit. Rainbow +2, Sequence +1, Mirror +15%, ' +
-        'weakness suit majority +25%. Pattern combos below stack on top.</p>' +
+        'weakness suit majority +25%. All ' + F.comboTotal() +
+        ' named combos below stack on top.</p>' +
         '</div>' +
-        '<h3 class="display" style="letter-spacing:2px;color:var(--accent);margin:20px 0 8px">PATTERN COMBOS</h3>' +
-        '<table class="chart">' + F.COMBOS.map(function (c) {
-          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.desc) +
-            '</td><td class="num">+' + c.mult + ' Mult</td></tr>';
-        }).join('') + '</table>' +
-        '<h3 class="display" style="letter-spacing:2px;color:var(--accent);margin:20px 0 8px">FEED COMBOS</h3>' +
-        '<table class="chart">' + F.FEED_COMBOS.map(function (c) {
-          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.desc) + '</td></tr>';
-        }).join('') + '</table>' +
-        '<h3 class="display" style="letter-spacing:2px;color:var(--accent);margin:20px 0 8px">GUARD COMBOS</h3>' +
-        '<table class="chart">' + F.GUARD_COMBOS.map(function (c) {
-          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.desc) + '</td></tr>';
-        }).join('') + '</table>' +
+        comboSection('PATTERN COMBOS', F.COMBOS.filter(function (c) { return c.cat === 'pattern'; })) +
+        comboSection('SUIT COMBOS', F.COMBOS.filter(function (c) { return c.cat === 'suit'; })) +
+        comboSection('RANK COMBOS', F.COMBOS.filter(function (c) { return c.cat === 'rank'; })) +
+        comboSection('FEED COMBOS', F.FEED_COMBOS) +
+        comboSection('GUARD COMBOS', F.GUARD_COMBOS) +
+        comboSection('CHAIN COMBOS', F.CHAIN_COMBOS) +
+        comboSection('CHARM-SYNERGY COMBOS', F.SYNERGY_COMBOS) +
+        comboSection('DEALER-COUNTER COMBOS', F.COUNTER_COMBOS) +
+        comboSection('SYSTEM COMBOS', F.SYSTEM_COMBOS) +
         '<h3 class="display" style="letter-spacing:2px;color:var(--accent);margin:20px 0 8px">DEALER GIMMICKS</h3>' +
         '<table class="chart">' + F.GIMMICKS.map(function (c) {
           return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.desc) + '</td></tr>';

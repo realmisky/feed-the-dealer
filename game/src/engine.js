@@ -164,7 +164,115 @@ window.FTD = window.FTD || {};
         def.key !== 'sflush') keys.push('monochrome');
     if (n >= 3 && ranks.every(function (r) { return r >= 10; })) keys.push('highsociety');
     if (def.key === 'high' && n === 1 && ranks[0] <= 8) keys.push('underdog');
+    // Pattern combos round 3: play size and hand shape decisions.
+    var playedRanks = playedCards.map(function (c) { return c.rank; });
+    var rankGroups = {};
+    ranks.forEach(function (r) { rankGroups[r] = (rankGroups[r] || 0) + 1; });
+    var pairRanks = Object.keys(rankGroups).filter(function (r) {
+      return rankGroups[r] === 2;
+    }).map(Number);
+    if (def.key === 'twopair' && pairRanks.length === 2 &&
+        pairRanks.every(function (r) { return r >= 10; })) keys.push('twinpeaks');
+    if (def.key === 'twopair' && playedCards.some(function (c) {
+      return c.rank >= 11 && c.rank <= 13 && ranks.indexOf(c.rank) < 0;
+    })) keys.push('doubletrouble');
+    if (def.key === 'three' && ranks[0] <= 6) keys.push('tripwire');
+    if (def.key === 'full') keys.push('fullpantry');
+    if (def.key === 'four') keys.push('fourcorners');
+    if (def.key === 'straight' && ranks.indexOf(14) >= 0 && ranks.indexOf(5) >= 0 &&
+        ranks.indexOf(10) < 0) keys.push('wheelhouse');
+    if (def.key === 'straight' && ranks.indexOf(10) >= 0 && ranks.indexOf(14) >= 0)
+      keys.push('broadway');
+    var playedSuits = {};
+    playedCards.forEach(function (c) { playedSuits[c.suit] = (playedSuits[c.suit] || 0) + 1; });
+    var maxPlayedSuit = Math.max.apply(null, Object.keys(playedSuits).map(function (s) {
+      return playedSuits[s];
+    }));
+    if (maxPlayedSuit === 4 && def.key !== 'flush' && def.key !== 'sflush')
+      keys.push('nearmiss');
+    if (bestRun === 4 && def.key !== 'straight' && def.key !== 'sflush')
+      keys.push('openender');
+    if (playedCount === 1 && ranks[0] >= 12) keys.push('soloartist');
+    if (playedCount === 2 && def.key === 'pair') keys.push('duo');
+    if (playedCount === 3 && def.key === 'three') keys.push('trio');
+    // Suit combos: which suit you build around is a real choice.
+    if ((suitSetCount(scoring, 'hearts')) >= 3) keys.push('heartfelt');
+    if ((suitSetCount(scoring, 'spades')) >= 3) keys.push('spadework');
+    if ((suitSetCount(scoring, 'diamonds')) >= 3) keys.push('diamonddust');
+    if ((suitSetCount(scoring, 'clubs')) >= 3) keys.push('clubsandwich');
+    var redFace = scoring.some(function (c) {
+      return (c.suit === 'hearts' || c.suit === 'diamonds') && c.rank >= 11 && c.rank <= 13;
+    });
+    var blackFace = scoring.some(function (c) {
+      return (c.suit === 'spades' || c.suit === 'clubs') && c.rank >= 11 && c.rank <= 13;
+    });
+    if (n >= 3 && reds * 2 > n && redFace) keys.push('redcarpet');
+    if (n >= 3 && (n - reds) * 2 > n && blackFace) keys.push('blacktie');
+    // Rank combos: single ranks worth building around.
+    if (has(7)) keys.push('luckyseven');
+    if (has(8) && def.tier >= 1) keys.push('eightball');
+    if (has(9) && n >= 3) keys.push('nineswild');
+    if (rankGroups[10] === 2) keys.push('tenpin');
+    if (has(14) && ranks.some(function (r) { return r >= 11 && r <= 13; }))
+      keys.push('acehighclub');
+    if (has(2) && def.tier >= 1) keys.push('deucejuice');
     return keys;
+  };
+  function suitSetCount(cards, suit) {
+    return cards.filter(function (c) { return c.suit === suit; }).length;
+  }
+  // Chain, charm-synergy and dealer-counter combos: state, not shape.
+  // ctx carries chain/lastTier/lastHandKey/plays/hp/dealerId/charms.
+  F.detectStateCombos = function (ev, ctx, chainAfter, comboKeys, weak) {
+    var keys = [];
+    var def = ev.def, scoring = ev.scoring;
+    var ch = ctx.charms || {};
+    if (ctx.lastTier !== null && ctx.lastTier !== undefined &&
+        def.tier >= ctx.lastTier + 2) keys.push('tierleap');
+    if (chainAfter >= 2 && ctx.lastTier !== null && ctx.lastTier !== undefined &&
+        def.tier > ctx.lastTier) keys.push('steadyclimb');
+    if (ctx.lastHandKey && ctx.lastHandKey === def.key && def.tier >= 1)
+      keys.push('echoplay');
+    if (!ctx.plays && def.tier >= 4) keys.push('coldopen');
+    if (ctx.playerMaxHp && ctx.playerHp !== undefined &&
+        ctx.playerHp * 4 <= ctx.playerMaxHp && def.tier >= 1) keys.push('comeback');
+    if (ch.metronome && ch.hotstreak && chainAfter >= 2) keys.push('clockwork');
+    if (ch.velvet && ch.courtier &&
+        (comboKeys.indexOf('royalcourt') >= 0 ||
+         comboKeys.indexOf('highsociety') >= 0)) keys.push('velvetbanquet');
+    if (ch.soupspoon && ch.ladle && comboKeys.indexOf('lowball') >= 0)
+      keys.push('soupkitchen');
+    var id = ctx.dealerId;
+    var hearts = suitSetCount(scoring, 'hearts');
+    var spades = suitSetCount(scoring, 'spades');
+    var suitKinds = {};
+    scoring.forEach(function (c) { suitKinds[c.suit] = 1; });
+    if (id === 'pip' && def.key === 'pair' && hearts === 2) keys.push('mousetrap');
+    if (id === 'vesper' && spades >= 3) keys.push('nightsong');
+    if (id === 'opal' && scoring.length >= 4 &&
+        Object.keys(suitKinds).length === 2) keys.push('owleyes');
+    if (id === 'miette' && comboKeys.indexOf('lowball') >= 0) keys.push('sugartax');
+    if (id === 'jinx' && comboKeys.indexOf('oddtable') >= 0) keys.push('jackalsluck');
+    if (id === 'rook' && def.key === 'pair' && hearts === 2) keys.push('ravenseye');
+    if (id === 'sable' && def.tier >= 4) keys.push('confessionbooth');
+    if (id === 'ledger' && comboKeys.indexOf('highsociety') >= 0) keys.push('audittrail');
+    if (id === 'marrow' && chainAfter >= 2) keys.push('boneyard');
+    if (id === 'bramble' && def.tier >= 1 && ev.cards.length <= 3) keys.push('thornless');
+    if (id === 'auditor' && comboKeys.indexOf('cleanplate') >= 0) keys.push('cleanbooks');
+    if (id === 'house' && weak) keys.push('houserules');
+    return keys;
+  };
+  // Side effects priced from a combo definition table entry.
+  F.comboEffects = function (keys) {
+    var fx = { heal: 0, gold: 0, intentCut: 0, refund: 0, chips: 0, mult: 0 };
+    keys.forEach(function (key) {
+      var d = F.comboByKeyAny(key);
+      if (!d) return;
+      fx.heal += d.heal || 0; fx.gold += d.gold || 0;
+      fx.intentCut += d.intentCut || 0; fx.refund += d.refund || 0;
+      fx.chips += d.chips || 0; // mult is priced in scorePlay, not here
+    });
+    return fx;
   };
   // Extra Mult a combo earns from charms, synergies and relics.
   F.comboBonusMult = function (key, ctx) {
@@ -255,11 +363,20 @@ window.FTD = window.FTD || {};
       mult += 1; notes.push('Set bonus +1');
     }
     var comboKeys = F.detectPlayCombos(ev.scoring, def, input);
+    // Weakness is needed early: House Rules prices off it.
+    var weakEarly = false;
+    if (ctx.dealer && ctx.dealer.weak) {
+      weakEarly = (suitCount[ctx.dealer.weak] || 0) * 2 > ev.scoring.length;
+    }
+    var stateKeys = F.detectStateCombos(ev, ctx, chainAfter, comboKeys, weakEarly);
+    comboKeys = comboKeys.concat(stateKeys);
+    var effects = F.comboEffects(comboKeys);
+    chips += effects.chips;
     comboKeys.forEach(function (key) {
-      var defn = F.comboByKey(key);
-      var gain = defn.mult + F.comboBonusMult(key, ctx);
+      var defn = F.comboByKeyAny(key);
+      var gain = (defn.mult || 0) + F.comboBonusMult(key, ctx);
       mult += gain;
-      notes.push(defn.name + ' +' + gain);
+      notes.push(defn.name + (gain ? ' +' + gain : ''));
     });
     if (ctx.charms && ctx.charms.hotstreak && chainAfter >= 3) {
       mult += 1; notes.push('Hot Streak +1');
@@ -297,16 +414,55 @@ window.FTD = window.FTD || {};
       notes.push('FULL FEAST x' + feastMult);
     }
     var damage = Math.max(1, Math.ceil(total / F.TUNE.playerDamageDiv));
+    // Finishing Touch: a chained killing blow pays out.
+    if (ctx.dealerHp && damage >= ctx.dealerHp && chainAfter >= 1) {
+      comboKeys.push('finishing');
+      effects.gold += 2;
+      notes.push('Finishing Touch');
+    }
     return {
       def: def, scoring: ev.scoring, chips: chips, mult: mult, total: total,
       damage: damage, notes: notes, chainAfter: chainAfter, chainCap: chainCap,
       sync: sync, rainbow: rainbow, sequence: seq, mirror: mirror,
       weak: weak, feast: feast, foilCount: foilCount, combos: comboKeys,
+      effects: effects,
     };
   };
   F.charmSuit = function (ctx, suit) {
     var id = { hearts: 'sharp-h', spades: 'sharp-s', diamonds: 'sharp-d', clubs: 'sharp-c' }[suit];
     return !!(ctx.charms && ctx.charms[id]);
+  };
+
+  // Guard combos round 3: shape of the wall you build.
+  F.detectGuardCombos = function (cards, ctx) {
+    var keys = [];
+    var ch = (ctx && ctx.charms) || {};
+    var rankGroups = {}, suitGroups = {};
+    cards.forEach(function (c) {
+      rankGroups[c.rank] = (rankGroups[c.rank] || 0) + 1;
+      suitGroups[c.suit] = (suitGroups[c.suit] || 0) + 1;
+    });
+    if (cards.length === 3) keys.push('paddedwall');
+    if (Object.keys(rankGroups).some(function (r) { return rankGroups[r] >= 2; }))
+      keys.push('twinshields');
+    if (cards.filter(function (c) { return c.rank >= 11 && c.rank <= 13; }).length >= 2)
+      keys.push('faceguard');
+    if (cards.length >= 3 && cards.every(function (c) { return c.rank <= 6; }))
+      keys.push('lowwall');
+    if (cards.some(function (c) { return c.rank === 14; })) keys.push('highwall');
+    if (Object.keys(suitGroups).length === 4) keys.push('rainbowguard');
+    if (Object.keys(suitGroups).some(function (s) { return suitGroups[s] >= 3; }))
+      keys.push('monoguard');
+    if (ctx && ctx.playerHp !== undefined && ctx.playerHp <= 20) keys.push('laststand');
+    if (ch.apron && ch.cushion && ch.ironplate) keys.push('ironapron');
+    var blockBonus = { paddedwall: 3, twinshields: 4, faceguard: 4,
+      highwall: 3, monoguard: 5, ironapron: 4 };
+    var bonus = 0;
+    keys.forEach(function (k) { bonus += blockBonus[k] || 0; });
+    return { keys: keys, blockBonus: bonus,
+             heal: (keys.indexOf('lowwall') >= 0 ? 2 : 0) +
+                   (keys.indexOf('laststand') >= 0 ? 3 : 0),
+             gold: keys.indexOf('rainbowguard') >= 0 ? 2 : 0 };
   };
 
   // Guard value: sum of card chips (+ apron / synergy / set bonus).
@@ -327,6 +483,7 @@ window.FTD = window.FTD || {};
       if (ctx.charms && ctx.charms.cushion) v += 5;
       if (ctx.relics && ctx.relics.anvil) v += 10;
     }
+    v += F.detectGuardCombos(cards, ctx).blockBonus;
     return v;
   };
 
@@ -354,7 +511,7 @@ window.FTD = window.FTD || {};
   };
 
   // Discard-feed combos: what your throwaway cards trigger.
-  F.feedCombo = function (cards) {
+  F.feedCombo = function (cards, ctx) {
     var suitCount = {}, rankCount = {};
     cards.forEach(function (c) {
       suitCount[c.suit] = (suitCount[c.suit] || 0) + 1;
@@ -380,8 +537,44 @@ window.FTD = window.FTD || {};
       runLen = uniqRanks[i] === uniqRanks[i - 1] + 1 ? runLen + 1 : 1;
       if (runLen >= 3) ladder = true;
     }
+    // Feed combos round 3 + charm-synergy feed combos.
+    var keys = [];
+    var fx = { heal: 0, gold: 0, intentCut: 0, refund: 0 };
+    var ch = (ctx && ctx.charms) || {};
+    if ((suitCount.clubs || 0) >= 3) { keys.push('bittergreens'); fx.intentCut += 2; }
+    if ((suitCount.diamonds || 0) >= 3) { keys.push('diamonddump'); fx.gold += 3; }
+    if (cards.length === 2 && faceCount === 2) { keys.push('faceplant'); fx.intentCut += 2; }
+    if (cards.length === 2 && cards.every(function (c) { return c.rank <= 4; })) {
+      keys.push('lowrent'); fx.heal += 2;
+    }
+    if (cards.length === 2 && cards.every(function (c) { return c.rank >= 12; })) {
+      keys.push('highrent'); fx.gold += 3;
+    }
+    var pairCount = Object.keys(rankCount).filter(function (r) {
+      return rankCount[r] >= 2;
+    }).length;
+    if (cards.length >= 4 && pairCount >= 2) {
+      keys.push('pairofshoes'); fx.heal += 3; fx.gold += 1;
+    }
+    if (Object.keys(suitCount).length === 4) { keys.push('rainbowfeed'); fx.refund += 1; }
+    if (Object.keys(suitCount).some(function (s) { return suitCount[s] >= 4; })) {
+      keys.push('monofeed'); fx.intentCut += 4;
+    }
+    if (cursed && cards.filter(function (c) { return !c.cursed && c.rank <= 5; }).length >= 2) {
+      keys.push('stalecrust'); fx.heal += 3;
+    }
+    if (cards.some(function (c) { return c.joker; })) {
+      keys.push('jokersjoke'); fx.intentCut += 3; fx.gold += 5;
+    }
+    if (ch.herbs && ch.peppermill && (poison || spicy)) {
+      keys.push('pepperglaze'); fx.intentCut += 2;
+    }
+    if (ch.napkin && ch.honeyjar && (matched || sweet)) {
+      keys.push('napkinring'); fx.heal += 2;
+    }
     return { poison: poison, matched: matched, cursed: cursed,
-             spicy: spicy, sweet: sweet, royal: royal, ladder: ladder };
+             spicy: spicy, sweet: sweet, royal: royal, ladder: ladder,
+             keys: keys, effects: fx };
   };
 
   // Best subset helper (greedy bot + hint): tries all 1-5 subsets of hand.
