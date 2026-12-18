@@ -18,16 +18,23 @@ them again, aimed at you.
 
 ## What's inside
 
-- **12 dealers** with gimmicks: Opal locks your favourite suit, Rook steals
-  your first discard, Marrow mirrors your chain, the Auditor charges a gold
-  tithe and rotates his weakness in phase 2. Then THE HOUSE.
-- **43 features**: combo chain, Suit Sync, weakness suits, Perfect Guard,
-  Poisoned/Matched/Cursed feeds, FULL FEAST finisher, Rainbow/Sequence/
-  Mirror hands, foil cards, a wild joker (The Stray), the Cursed Crumb,
-  18 charms with synergy pairs and set bonuses, 6 boss relics, a between-duel
-  shop (heal, smith, wager, sculpt, tip, loan shark), random events,
-  Endless / Boss Rush / Puzzle Duel modes, Ascension 1-3, daily seed,
-  achievements, dealer album, local leaderboard.
+- **12 dealers**, every one with a gimmick: Opal locks your favourite suit,
+  Rook steals your first discard, Marrow mirrors your chain, the Auditor
+  charges a gold tithe and rotates his weakness in phase 2, Miette taxes
+  feed heals, Jinx hits harder every third turn, Sable punishes guarding,
+  Ledger taxes rich players, Bramble pricks five-card plays, and THE HOUSE
+  halves your weakness bonus.
+- **158 gameplay features** (cosmetics not counted): 9 poker hands, 38 combo
+  rules (Chain, Suit Sync, Rainbow, Sequence, Mirror, weakness, FULL FEAST,
+  foil, the wild Stray, the Cursed Crumb, Hunger, steal-back, 3 family set
+  bonuses, 12 pattern combos like Royal Court / Lowball / Bookends /
+  Monochrome / Staircase, 7 feed combos like Spicy / Sweet / Royal / Ladder
+  Feed, 4 guard combos like Iron Wall / Feather Guard / Overguard),
+  30 charms with 8 synergy pairs, 11 boss relics, 20 achievements,
+  9 between-duel events, a between-duel shop (heal, discard, smith, wager,
+  sculpt, tip, bribe, train, reroll, loan shark, bank interest, overkill
+  gold), Endless / Boss Rush / Puzzle Duel / Gauntlet modes, Ascension 1-4,
+  daily seed and seed replay, dealer album, local leaderboard.
 - **Hidden information**: the dealer's hand is face down while you think and
   flips face up in the reveal as he strikes. Card points are not printed on
   the cards — they live in the Playbook. Your discards stay face up in his
