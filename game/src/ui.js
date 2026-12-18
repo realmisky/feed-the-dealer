@@ -111,6 +111,10 @@ window.FTD = window.FTD || {};
             '<div class="how-line">Discard to dig for better cards. Careful: the dealer <b>pockets your discards</b> and plays them back.</div>' +
             '<div class="how-line">His intent is face up. <b>Guard</b> to block it, or race him down first.</div>' +
             '<div class="how-line">Beat twelve dealers, take their charms, and starve <b>THE HOUSE</b>.</div>' +
+            '<div class="how-line"><b>' + (F.COMBOS.length + F.FEED_COMBOS.length + F.GUARD_COMBOS.length + 7) +
+              ' combo rules</b> · ' + F.CHARMS.length + ' charms · ' + F.RELICS.length +
+              ' relics · ' + F.ACHIEVEMENTS.length + ' achievements · ' +
+              F.GIMMICKS.length + ' dealer gimmicks</div>' +
             '<div class="menu-meta">' +
               'Daily seed ' + F.dailySeed() +
               (dailyBest ? ' · daily best ' + dailyBest.wins + ' dealers' : '') + '<br>' +
@@ -129,7 +133,7 @@ window.FTD = window.FTD || {};
             '<button class="menu-btn" id="m-shop"><div class="btn-title">SHOP</div>' +
               '<div class="btn-sub">Skins, buddies, themes and tokens. Cosmetics only, no pay-to-win.</div></button>' +
             '<button class="menu-btn" id="m-modes"><div class="btn-title">MODES</div>' +
-              '<div class="btn-sub">Endless, Boss Rush, Puzzle Duel, Ascension</div></button>' +
+              '<div class="btn-sub">Endless, Boss Rush, Puzzle, Gauntlet, Ascension</div></button>' +
             '<button class="menu-btn" id="m-howto"><div class="btn-title">HOW TO PLAY</div>' +
               '<div class="btn-sub">The short codex, plus the Playbook</div></button>' +
             '<div class="menu-trio">' +
@@ -162,9 +166,10 @@ window.FTD = window.FTD || {};
         return '<button class="pick-card' + (selectedMode === m.id ? ' selected' : '') +
           '" data-mode="' + m.id + '"><h4>' + esc(m.name) + '</h4><p>' + esc(m.desc) + '</p></button>';
       }).join('');
-      var asc = [0, 1, 2, 3].map(function (n) {
+      var asc = [0, 1, 2, 3, 4].map(function (n) {
         var label = n === 0 ? 'Off' : 'Ascension ' + n;
-        var desc = ['The ladder as tuned.', 'Dealers +10% HP.', '+ intent +1 every strike.', '+ heal 8 less between duels.'][n];
+        var desc = ['The ladder as tuned.', 'Dealers +10% HP.', '+ intent +1 every strike.',
+          '+ heal 8 less between duels.', '+ one discard fewer every duel.'][n];
         return '<button class="pick-card' + (ascension === n ? ' selected' : '') +
           '" data-asc="' + n + '"><h4>' + label + '</h4><p>' + desc + '</p></button>';
       }).join('');
@@ -217,7 +222,13 @@ window.FTD = window.FTD || {};
         'and you will meet them again, aimed at you.</p>' +
         '<p>Combos stack: keep your hand tier climbing for <b>Chain</b>, match suits for ' +
         '<b>Suit Sync</b>, hit his <b>weakness suit</b> for +25%, max the chain for a ' +
-        '<b>FULL FEAST</b>. Poison him by discarding three of a suit.</p>' +
+        '<b>FULL FEAST</b>. Pattern combos ride on top: <b>Royal Court</b> (J+Q+K), ' +
+        '<b>Lowball</b> (all 7 or lower), <b>Bookends</b> (2 and Ace), <b>Monochrome</b>, ' +
+        '<b>Staircase</b> and more, all listed in the Playbook.</p>' +
+        '<p>Discards are weapons too: three face cards is a <b>Spicy Feed</b>, low cards ' +
+        'a <b>Sweet Feed</b> heal, Ace+King a <b>Royal Feed</b> bribe, a run of ranks a ' +
+        '<b>Ladder Feed</b> that saves your Chain. Guard wide for <b>Iron Wall</b>, ' +
+        'guard exact and thin for <b>Feather Guard</b>.</p>' +
         '<p>Card points are not printed on the cards. They live in the <b>Playbook</b> ' +
         '(button or B key). The preview still does the maths for the hand you picked.</p>' +
         '<div style="text-align:center;margin-top:8px">' +
@@ -236,7 +247,10 @@ window.FTD = window.FTD || {};
         return '<div class="album-card' + (met ? ' met' : '') + '">' +
           '<img src="dealers/' + d.id + '.svg" alt="' + esc(d.name) + '">' +
           '<h4>' + esc(d.name) + '</h4>' +
-          '<p>' + d.hp + ' HP · weak to ' + F.SUIT_NAME[d.weak] + '<br>' +
+          '<p>' + d.hp + ' HP · weak to ' + F.SUIT_NAME[d.weak] +
+          (d.gimmick ? ' · ' + esc((F.GIMMICKS.filter(function (g) {
+            return g.key === d.gimmick;
+          })[0] || {}).name || '') : '') + '<br>' +
           esc(d.title) + '<br>' +
           (met ? 'Beaten ' + wins + (wins === 1 ? ' time' : ' times') : 'Not beaten yet') +
           '</p></div>';
@@ -524,13 +538,30 @@ window.FTD = window.FTD || {};
         '<p><b>Card chips:</b> number cards count their rank. Jack, Queen, King count 10. ' +
         'Ace counts 11. The Stray (wild) counts 5. Only the cards that form the hand score.</p>' +
         '<p><b>Damage</b> is Chips x Mult divided by 10, rounded up. The dealer hits for ' +
-        'his score divided by 20, plus his power. His intent shows the exact number.</p>' +
+        'his score divided by 13, plus his power. His intent shows the exact number.</p>' +
         '<p><b>Hidden info:</b> his hand is face down while you think. It flips face up ' +
         'in the reveal as he strikes. Your discards sit in his stash face up, drawn first.</p>' +
         '<p><b>Combos:</b> Chain +1 Mult per rising tier (cap +3, then FULL FEAST x1.4). ' +
         'Suit Sync +1 for three of a suit. Rainbow +2, Sequence +1, Mirror +15%, ' +
-        'weakness suit majority +25%.</p>' +
-        '</div>' + charmsHtml;
+        'weakness suit majority +25%. Pattern combos below stack on top.</p>' +
+        '</div>' +
+        '<h3 class="display" style="letter-spacing:2px;color:var(--accent);margin:20px 0 8px">PATTERN COMBOS</h3>' +
+        '<table class="chart">' + F.COMBOS.map(function (c) {
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.desc) +
+            '</td><td class="num">+' + c.mult + ' Mult</td></tr>';
+        }).join('') + '</table>' +
+        '<h3 class="display" style="letter-spacing:2px;color:var(--accent);margin:20px 0 8px">FEED COMBOS</h3>' +
+        '<table class="chart">' + F.FEED_COMBOS.map(function (c) {
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.desc) + '</td></tr>';
+        }).join('') + '</table>' +
+        '<h3 class="display" style="letter-spacing:2px;color:var(--accent);margin:20px 0 8px">GUARD COMBOS</h3>' +
+        '<table class="chart">' + F.GUARD_COMBOS.map(function (c) {
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.desc) + '</td></tr>';
+        }).join('') + '</table>' +
+        '<h3 class="display" style="letter-spacing:2px;color:var(--accent);margin:20px 0 8px">DEALER GIMMICKS</h3>' +
+        '<table class="chart">' + F.GIMMICKS.map(function (c) {
+          return '<tr><td>' + esc(c.name) + '</td><td>' + esc(c.desc) + '</td></tr>';
+        }).join('') + '</table>' + charmsHtml;
       el('playbook').classList.add('on');
     },
     hidePlaybook: function () { el('playbook').classList.remove('on'); },
@@ -580,6 +611,12 @@ window.FTD = window.FTD || {};
         '<div class="strip-item"><h5>Tip the dealer</h5><p>8 gold now, his first intent next duel drops by 2.</p>' +
           '<button class="gold-btn" id="rw-tip"' + (opts.gold < F.TUNE.tipCost || s.tipped ? ' disabled' : '') +
           '>' + (s.tipped ? 'Tipped' : 'Tip · ' + F.TUNE.tipCost + ' gold') + '</button></div>' +
+        '<div class="strip-item"><h5>Bribe the stash</h5><p>Next duel: intent -3 and +1 discard.</p>' +
+          '<button class="gold-btn" id="rw-bribe"' + (opts.gold < F.TUNE.bribeCost || s.bribed ? ' disabled' : '') +
+          '>' + (s.bribed ? 'Bribed' : 'Bribe · ' + F.TUNE.bribeCost + ' gold') + '</button></div>' +
+        '<div class="strip-item"><h5>Train</h5><p>+5 max HP and heal 5. Once per visit.</p>' +
+          '<button class="gold-btn" id="rw-train"' + (opts.gold < F.TUNE.trainCost || s.trained ? ' disabled' : '') +
+          '>' + (s.trained ? 'Trained' : 'Train · ' + F.TUNE.trainCost + ' gold') + '</button></div>' +
         '<div class="strip-item"><h5>Reroll</h5><p>New charm choices, same price of pride.</p>' +
           '<button class="gold-btn" id="rw-reroll"' + (opts.gold < F.TUNE.shopReroll ? ' disabled' : '') +
           '>Reroll · ' + F.TUNE.shopReroll + ' gold</button></div>' +
@@ -604,6 +641,8 @@ window.FTD = window.FTD || {};
       wire('rw-wager', function () { s.onWager(); });
       wire('rw-tip', function () { s.onTip(); });
       wire('rw-reroll', function () { s.onReroll(); });
+      wire('rw-bribe', function () { s.onBribe(); });
+      wire('rw-train', function () { s.onTrain(); });
       wire('rw-smith', function () {
         el('smith-suits').innerHTML = F.SUITS.map(function (suit) {
           return '<button class="tool-btn" data-smith="' + suit + '" style="margin:8px 3px 0">' +

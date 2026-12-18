@@ -176,7 +176,8 @@ window.FTD = window.FTD || {};
 
   function ladderFor(mode) {
     if (mode === 'bossrush') {
-      return F.DEALERS.filter(function (d) { return d.gimmick; });
+      var bosses = ['opal', 'rook', 'marrow', 'auditor'];
+      return F.DEALERS.filter(function (d) { return bosses.indexOf(d.id) >= 0; });
     }
     if (mode === 'puzzle') {
       return [F.DEALERS.filter(function (d) { return d.id === 'auditor'; })[0]];
@@ -223,6 +224,7 @@ window.FTD = window.FTD || {};
       charms: charmSet(run), relics: relicSet(run), smith: run.smith,
       chain: d.chain, lastTier: d.lastTier,
       dealer: { weak: d.weakNow }, lockedSuit: d.lockedSuit,
+      houseEdge: d.dealer.gimmick === 'houseedge',
       setBonus: familyCounts(run),
     };
   }
@@ -235,6 +237,8 @@ window.FTD = window.FTD || {};
       loan: run.loan > 0 && d.loanDue ? 2 : 0,
       thief: d.thiefBonus, poison: d.poisonCut, tip: d.tipCut,
       cursedFeed: d.cursedCut,
+      luck: d.dealer.gimmick === 'luck' && d.turn % 3 === 0 ? 3 : 0,
+      interest: d.dealer.gimmick === 'interest' && run.gold >= 20 ? 2 : 0,
     };
   }
   function computeIntent() {
@@ -256,18 +260,24 @@ window.FTD = window.FTD || {};
     });
     var dealerDeck = F.buildDealerDeck(rng);
     var discards = F.TUNE.discardsPerDuel + run.extraDiscardNext +
-      (charmSet(run).extrapocket ? 1 : 0) + (familyCounts(run).feed ? 1 : 0);
+      (charmSet(run).extrapocket ? 1 : 0) + (familyCounts(run).feed ? 1 : 0) +
+      (run.bribeNext ? 1 : 0) - (run.discardPenaltyNext || 0) -
+      (run.ascension >= 4 ? 1 : 0);
+    discards = Math.max(1, discards);
     G.duel = {
       dealer: dealer, dealerHp: dealer.hp, dealerMax: dealer.hp,
       hand: [], dealerHand: [], stash: [], deck: deck, dealerDeck: dealerDeck,
       discardsLeft: discards, chain: 0, lastTier: null, hunger: 0,
-      poisonCut: 0, tipCut: run.tipNext ? 2 : 0, cursedCut: 0,
+      poisonCut: 0, tipCut: (run.tipNext ? 2 : 0) + (run.bribeNext ? 3 : 0),
+      cursedCut: 0, guardCards: 0,
       block: 0, turn: 1, intent: null, weakNow: dealer.weak,
       lockedSuit: null, suitPlayed: {}, thiefUsed: false, thiefBonus: 0,
       titheDebt: 0, phase2: false, loanDue: false, feedRefundUsed: false,
       magnetUsed: false, over: false,
     };
     run.tipNext = false;
+    run.bribeNext = false;
+    run.discardPenaltyNext = 0;
     if (dealer.gimmick === 'audit') {
       var tithe = Math.min(10, run.gold);
       run.gold -= tithe;
@@ -432,6 +442,20 @@ window.FTD = window.FTD || {};
     if (scored.rainbow) F.unlockAchievement('rainbow');
     if (scored.mirror) F.unlockAchievement('mirror');
     if (scored.foilCount >= 3) F.unlockAchievement('foilrush');
+    var comboAch = { royalcourt: 'royalcourt', lowball: 'lowball',
+      bookends: 'bookends', staircase: 'staircase', monochrome: 'monochrome' };
+    (scored.combos || []).forEach(function (key) {
+      if (comboAch[key]) F.unlockAchievement(comboAch[key]);
+    });
+    if (d.dealer.gimmick === 'thorns' && cards.length === 5) {
+      run.hp -= 2;
+      F.ui.floater('Thorns -2 HP', 50, 68, 24, '#a8d86a');
+      logLine('Baron Bramble pricks you for playing five cards: -2 HP.');
+    }
+    if (scored.combos && scored.combos.indexOf('lowball') >= 0 &&
+        charmSet(run).soupspoon && charmSet(run).warmmilk) {
+      run.hp = Math.min(run.maxHp, run.hp + 2); // Soup Spoon synergy
+    }
     // Cursed Crumb played: it bites you.
     var cursedPlayed = cards.some(function (c) { return c.cursed; });
     if (cursedPlayed && !relicSet(run).stomach) {
@@ -477,6 +501,14 @@ window.FTD = window.FTD || {};
     var d = G.duel, run = G.run;
     var value = F.guardValue(cards, scoreCtx());
     d.block += value;
+    d.guardCards = cards.length;
+    if (cards.length >= 4) {
+      F.unlockAchievement('ironwall');
+      F.ui.floater('IRON WALL', 50, 54, 28, '#7ae0a0');
+    }
+    if (charmSet(run).warmtowel) {
+      run.hp = Math.min(run.maxHp, run.hp + 2);
+    }
     d.chain = 0; d.lastTier = null;
     F.sound.guard(0);
     var zone = cards.map(function (c, i) {
@@ -504,7 +536,8 @@ window.FTD = window.FTD || {};
     if (run.hp <= 0) { await playerDown('The crumb finished you.'); return; }
     await drawTo(F.TUNE.handSize);
     await dealerStrike();
-    d.hunger += 2; // guarding makes him hungry (anti-turtle)
+    // Guarding makes him hungry; Sister Sable confesses double.
+    d.hunger += d.dealer.gimmick === 'confess' ? 4 : 2;
   }
 
   async function doDiscard() {
@@ -516,6 +549,7 @@ window.FTD = window.FTD || {};
     G.phase = 'anim';
     var d = G.duel, run = G.run;
     d.discardsLeft--;
+    var prevChain = d.chain;
     d.chain = 0; d.lastTier = null;
     var charms = charmSet(run);
     var vanish = charms.magnet && !d.magnetUsed;
@@ -576,12 +610,55 @@ window.FTD = window.FTD || {};
       }
       if (combo.matched) {
         var heal = charms.napkin ? 4 : 2;
+        if (d.dealer.gimmick === 'crumbtax') heal = Math.max(1, Math.floor(heal / 2));
         run.hp = Math.min(run.maxHp, run.hp + heal);
         fed = true;
         F.ui.floater('Matched Feed +' + heal + ' HP', 50, 66, 26, '#7ae0a0');
         if (!combo.poison) logLine('Matched Feed: you heal ' + heal + '.');
       }
       if (combo.cursed) { applyCursedFeed(); fed = true; }
+      var spice = relicSet(run).spicebox ? 2 : 0;
+      var feedHeal = function (n) {
+        // Madame Miette taxes feed heals to half.
+        return d.dealer.gimmick === 'crumbtax' ? Math.max(1, Math.floor(n / 2)) : n;
+      };
+      if (combo.spicy) {
+        var cut = 3 + (charms.peppermill ? 3 : 0) + spice;
+        d.poisonCut += cut;
+        fed = true;
+        F.unlockAchievement('spicyfeed');
+        F.sound.poison();
+        F.ui.floater('SPICY FEED', 68, 34, 30, '#ffb86a');
+        maybeTaunt('spicy');
+        logLine('Spicy Feed: his next intent drops by ' + cut + '.');
+      }
+      if (combo.sweet) {
+        var sweetHeal = feedHeal(3 + (charms.honeyjar ? 3 : 0) + spice);
+        run.hp = Math.min(run.maxHp, run.hp + sweetHeal);
+        fed = true;
+        F.unlockAchievement('sweetfeed');
+        F.ui.floater('Sweet Feed +' + sweetHeal + ' HP', 50, 66, 26, '#ffd98a');
+        maybeTaunt('sweet');
+        logLine('Sweet Feed: you heal ' + sweetHeal + '.');
+      }
+      if (combo.royal) {
+        var royalGold = 4 + (charms.silkpurse ? 4 : 0) + spice;
+        run.gold += royalGold;
+        fed = true;
+        F.ui.floater('Royal Feed +' + royalGold + ' gold', 68, 28, 26, '#e8c85c');
+        maybeTaunt('royalfeed');
+        logLine('Royal Feed: the Ace and King buy you ' + royalGold + ' gold.');
+      }
+      if (combo.ladder) {
+        d.chain = charms.stepladder ? 2 : Math.max(1, prevChain);
+        fed = true;
+        F.ui.floater('LADDER FEED', 50, 40, 28, '#a8d8f0');
+        maybeTaunt('ladder');
+        logLine('Ladder Feed: your Chain survives the discard at ' + d.chain + '.');
+      }
+      if ((combo.spicy || combo.sweet) && charms.peppermill && charms.honeyjar) {
+        run.hp = Math.min(run.maxHp, run.hp + feedHeal(2)); // synergy
+      }
       if (fed && charms.herbs && charms.napkin && !d.feedRefundUsed) {
         d.feedRefundUsed = true;
         d.discardsLeft++;
@@ -603,12 +680,14 @@ window.FTD = window.FTD || {};
 
   function applyCursedFeed() {
     var d = G.duel;
-    d.cursedCut += 4;
-    G.run.hp = Math.min(G.run.maxHp, G.run.hp + 2);
+    var spice = relicSet(G.run).spicebox ? 2 : 0;
+    d.cursedCut += 4 + spice;
+    var heal = d.dealer.gimmick === 'crumbtax' ? 1 : 2;
+    G.run.hp = Math.min(G.run.maxHp, G.run.hp + heal);
     F.unlockAchievement('cursed');
     F.ui.floater('CURSED FEED', 68, 28, 30, '#b88aff');
     maybeTaunt('cursed');
-    logLine('You fed him the Cursed Crumb: intent -4, you heal 2.');
+    logLine('You fed him the Cursed Crumb: intent -' + (4 + spice) + ', you heal ' + heal + '.');
   }
 
   function removeFromHand(cards) {
@@ -655,6 +734,10 @@ window.FTD = window.FTD || {};
     }
     if (perfect) {
       var heal = 2 + (familyCounts(run).guard ? 2 : 0);
+      if (d.guardCards > 0 && d.guardCards <= 2) {
+        heal += 2 + (charmSet(run).featherfan ? 3 : 0); // Feather Guard
+        logLine('Feather Guard: a perfect block with almost nothing.');
+      }
       run.hp = Math.min(run.maxHp, run.hp + heal);
       F.sound.perfect();
       F.hitstop(45);
@@ -685,7 +768,13 @@ window.FTD = window.FTD || {};
     }
     // Cursed Crumb held through the strike: intent was +1 (already in mods
     // via hand check below for next turn), nothing extra here.
-    d.block = 0;
+    if (d.block - intent.damage >= 10 && intent.damage > 0) {
+      var overGold = 3 + (charmSet(run).piggyvault ? 4 : 0); // Overguard
+      run.gold += overGold;
+      F.ui.floater('Overguard +' + overGold + ' gold', 50, 44, 26, '#e8c85c');
+      logLine('Overguard: your wall was so thick it paid ' + overGold + ' gold.');
+    }
+    d.block = 0; d.guardCards = 0;
     d.poisonCut = 0; d.tipCut = 0; d.cursedCut = 0; d.thiefBonus = 0;
     updateHUD();
     await sleep(850); // hold the reveal so both hands can be read
@@ -737,7 +826,7 @@ window.FTD = window.FTD || {};
     run.stats.bestStreak = Math.max(run.stats.bestStreak, run.stats.streak);
     F.meta.album[d.dealer.id] = (F.meta.album[d.dealer.id] || 0) + 1;
     F.saveMeta();
-    var coins = F.TUNE.coinDuelWin + gold * 2;
+    var coins = (F.TUNE.coinDuelWin + gold * 2) * (run.mode === 'gauntlet' ? 2 : 1);
     run.coinsEarned += coins;
     F.addCoins(coins, 'duel');
     logLine('Won. Overkill gold +' + gold + ', coins +' + coins + '.');
@@ -772,7 +861,8 @@ window.FTD = window.FTD || {};
     var isLast = run.mode !== 'endless' && run.duelIndex >= ladder.length - 1;
     if (isLast) { await runWon(); return; }
     // Heal + event + reward pick.
-    var healAmt = F.TUNE.healBetween + (charmSet(run).secondhelp ? 6 : 0) +
+    var healAmt = (run.mode === 'gauntlet' ? 0 : F.TUNE.healBetween) +
+      (charmSet(run).secondhelp ? 6 : 0) +
       (charmSet(run).ladle ? 3 : 0) + (familyCounts(run).guard ? 4 : 0) -
       (run.ascension >= 3 ? 8 : 0);
     run.hp = Math.min(run.maxHp, run.hp + Math.max(0, healAmt));
@@ -798,6 +888,30 @@ window.FTD = window.FTD || {};
         apply: function () { run.rattledNext = 6; } },
       { id: 'loan', text: '<b>Loan shark</b> · A fin circles: borrow 20 gold, repay 26 after the next duel, or intent +2.',
         apply: function () { run.gold += F.TUNE.loanGold; run.loan = F.TUNE.loanGold; } },
+      { id: 'foilgift', text: '<b>Foil gift</b> · A regular slips you a foil face card for your deck.',
+        apply: function () {
+          run.extraCards.push(F.makeCard(11 + Math.floor(rng() * 3),
+            F.SUITS[Math.floor(rng() * 4)], { foil: true }));
+        } },
+      { id: 'stranger', text: '<b>Stranger charm</b> · A hooded regular presses a charm into your hand. No charge.',
+        apply: function () {
+          var pool = F.CHARMS.filter(function (c) { return run.charms.indexOf(c.id) < 0; });
+          if (pool.length) {
+            var gift = pool[Math.floor(rng() * pool.length)];
+            run.charms.push(gift.id);
+            if (gift.id === 'ironplate') { run.maxHp += 10; run.hp += 10; }
+          }
+        } },
+      { id: 'heavymeal', text: '<b>Heavy meal</b> · Heal 12 now, but you start the next duel one discard down.',
+        apply: function () {
+          run.hp = Math.min(run.maxHp, run.hp + 12);
+          run.discardPenaltyNext = 1;
+        } },
+      { id: 'freesmith', text: '<b>Back-room smith</b> · Your weakest suit gets +2 chips, on the house.',
+        apply: function () {
+          var suit = F.SUITS[Math.floor(rng() * 4)];
+          run.smith[suit] = Math.min(6, (run.smith[suit] || 0) + 2);
+        } },
     ];
     var ev = events[Math.floor(rng() * events.length)];
     ev.apply();
@@ -822,7 +936,8 @@ window.FTD = window.FTD || {};
       }
       return picks;
     }
-    var shopState = { wager: run.wager, tipped: false, sculpted: false };
+    var shopState = { wager: run.wager, tipped: false, sculpted: false,
+      bribed: false, trained: false };
     var currentPicks = rollPicks();
     function render() {
       F.ui.showReward({
@@ -835,6 +950,7 @@ window.FTD = window.FTD || {};
         gold: run.gold, hp: run.hp, maxHp: run.maxHp,
         shop: {
           wager: shopState.wager, tipped: shopState.tipped, sculpted: shopState.sculpted,
+          bribed: shopState.bribed, trained: shopState.trained,
           onHeal: function () {
             if (run.gold < F.TUNE.shopHeal) return;
             run.gold -= F.TUNE.shopHeal;
@@ -893,6 +1009,23 @@ window.FTD = window.FTD || {};
               F.ui.toast('Sculpt: your lowest card leaves the deck.');
             }
             F.sound.buy(); render();
+          },
+          onBribe: function () {
+            if (run.gold < F.TUNE.bribeCost || shopState.bribed) return;
+            run.gold -= F.TUNE.bribeCost;
+            run.bribeNext = true; shopState.bribed = true;
+            F.sound.buy();
+            F.ui.toast('Bribed: next duel intent -3 and +1 discard.');
+            render();
+          },
+          onTrain: function () {
+            if (run.gold < F.TUNE.trainCost || shopState.trained) return;
+            run.gold -= F.TUNE.trainCost;
+            run.maxHp += 5; run.hp = Math.min(run.maxHp, run.hp + 5);
+            shopState.trained = true;
+            F.sound.buy();
+            F.ui.toast('Trained: +5 max HP.');
+            render();
           },
           onReroll: function () {
             if (run.gold < F.TUNE.shopReroll) return;
@@ -1086,6 +1219,19 @@ window.FTD = window.FTD || {};
       gimmickNote = d.thiefUsed ? 'Discard Thief: spent' : 'Discard Thief: first discard stolen';
     } else if (d.dealer.gimmick === 'mirror') {
       gimmickNote = 'Mirror Chain: intent +' + (relicSet(run).mask ? 0 : d.chain) + ' from your chain';
+    } else if (d.dealer.gimmick === 'crumbtax') {
+      gimmickNote = 'Crumb Tax: feed heals are halved';
+    } else if (d.dealer.gimmick === 'luck') {
+      gimmickNote = 'Lucky Third: intent +3 every third turn' +
+        (d.turn % 3 === 0 ? ' (this turn)' : '');
+    } else if (d.dealer.gimmick === 'confess') {
+      gimmickNote = 'Confession: guarding doubles her Hunger';
+    } else if (d.dealer.gimmick === 'interest') {
+      gimmickNote = 'Interest Tax: 20+ gold held, intent +2';
+    } else if (d.dealer.gimmick === 'thorns') {
+      gimmickNote = 'Thorns: playing five cards costs you 2 HP';
+    } else if (d.dealer.gimmick === 'houseedge') {
+      gimmickNote = 'House Edge: weakness bonus is halved';
     } else if (d.dealer.gimmick === 'audit') {
       gimmickNote = 'Gold Tithe 10' + (d.phase2 ? ' · PHASE 2, weakness rotates' : ' · phase 2 under half HP');
     }
@@ -1099,6 +1245,7 @@ window.FTD = window.FTD || {};
     el('label-deck').textContent = 'Your deck · ' + d.deck.length;
     // Chain pips.
     var cap = 3 + (charmSet(run).metronome ? 1 : 0);
+    if (relicSet(run).hourglass) cap = Math.max(2, cap - 1);
     var pips = '';
     for (var i = 0; i < cap; i++) {
       pips += '<span class="chain-pip' + (i < d.chain ? ' on' : '') + '"></span>';
@@ -1678,7 +1825,7 @@ window.FTD = window.FTD || {};
     // Build a mid-run table frozen at the reveal moment.
     var run = newRun('ladder', 20261218, 0);
     run.hp = 54; run.gold = 37;
-    run.charms = ['metronome', 'velvet', 'warmmilk', 'magnet'];
+    run.charms = ['metronome', 'velvet', 'courtier', 'peppermill', 'magnet'];
     run.relics = ['fang'];
     run.duelIndex = 10;
     run.stats.wins = 10;

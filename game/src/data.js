@@ -1,7 +1,8 @@
 // FEED THE DEALER - static game data: dealers, charms, relics, shop catalog,
 // table skins, card surfaces, buddies, achievements and table talk.
-// Every number here is the tuned frame from the design notes. A perfect-
-// information bot that digs and chains optimally wins ~97% (the ceiling);
+// Every number here is the tuned frame from the design notes. Balance sim
+// (1000 runs): no-charm greedy bot ~50%, with charms ~83%, and a perfect-
+// information bot that digs and feeds optimally is the ~100% ceiling.
 window.FTD = window.FTD || {};
 (function (F) {
   'use strict';
@@ -33,7 +34,8 @@ window.FTD = window.FTD || {};
   ];
 
   // The ladder. weak = suit that deals +25% damage. pow = flat intent bonus.
-  // gimmick: suitlock (Opal), thief (Rook), mirror (Marrow), audit (Auditor).
+  // gimmicks: suitlock, thief, mirror, audit + counter-gimmicks crumbtax,
+  // luck, confess, interest, thorns, houseedge (see Playbook).
   F.DEALERS = [
     { id: 'pip',     name: 'Pip the Mouse',    hp: 40,  weak: 'hearts',   pow: 0, accent: '#c94f6d',
       title: 'First seat at the table', gimmick: null,
@@ -45,35 +47,35 @@ window.FTD = window.FTD || {};
       title: 'She locks your favourite suit', gimmick: 'suitlock',
       intro: 'Play one suit too often and I will lock it.' },
     { id: 'miette',  name: 'Madame Miette',    hp: 60,  weak: 'diamonds', pow: 1, accent: '#e0a458',
-      title: 'Pearls, fascinator, no mercy', gimmick: null,
+      title: 'Pearls, fascinator, feed heals taxed', gimmick: 'crumbtax',
       intro: 'Darling, your trash is my treasure.' },
     { id: 'jinx',    name: 'Jinx the Jackal',  hp: 70,  weak: 'clubs',    pow: 1, accent: '#3fae7a',
-      title: 'Emerald croupier', gimmick: null,
+      title: 'Emerald croupier, lucky every third turn', gimmick: 'luck',
       intro: 'Luck is just a discard you regret.' },
     { id: 'rook',    name: 'Rook the Raven',   hp: 76,  weak: 'hearts',   pow: 1, accent: '#5c7ad8',
       title: 'Steals your first discard', gimmick: 'thief',
       intro: 'Your first throw? Mine now.' },
     { id: 'sable',   name: 'Sister Sable',     hp: 80,  weak: 'spades',   pow: 2, accent: '#d84f4f',
-      title: 'Crimson fox of the back room', gimmick: null,
+      title: 'Crimson fox, guarding feeds her hunger', gimmick: 'confess',
       intro: 'Confess your hand. Or feed me.' },
     { id: 'ledger',  name: 'Mother Ledger',    hp: 92,  weak: 'diamonds', pow: 2, accent: '#3fae9e',
-      title: 'Teal banker, every crumb counted', gimmick: null,
+      title: 'Teal banker, rich players pay interest', gimmick: 'interest',
       intro: 'Every card you drop goes in my book.' },
     { id: 'marrow',  name: 'Marrow the Hyena', hp: 98,  weak: 'spades',   pow: 2, accent: '#c98a3f',
       title: 'Your chain feeds his bite', gimmick: 'mirror',
       intro: 'Nice chain. It makes me hungrier.' },
     { id: 'bramble', name: 'Baron Bramble',    hp: 105, weak: 'clubs',    pow: 3, accent: '#7a9e3f',
-      title: 'Thorn crown, monocle, fangs', gimmick: null,
+      title: 'Thorn crown: five-card plays prick you', gimmick: 'thorns',
       intro: 'The thorns collect what you shed.' },
     { id: 'auditor', name: 'The Auditor',      hp: 120, weak: 'clubs',    pow: 3, accent: '#9e9e9e',
       title: 'Gold tithe, then the final audit', gimmick: 'audit',
       intro: 'Pay the tithe. Then we audit your soul.' },
     { id: 'house',   name: 'THE HOUSE',        hp: 140, weak: 'hearts',   pow: 4, accent: '#e8c85c',
-      title: 'The house always eats', gimmick: null,
+      title: 'The house always eats, weakness halved', gimmick: 'houseedge',
       intro: 'Everyone feeds the house in the end.' },
   ];
 
-  // 18 charms in 3 synergy families. family: chain / guard / feed.
+  // 30 charms in 3 synergy families. family: chain / guard / feed.
   F.CHARMS = [
     { id: 'metronome', name: 'Metronome',      family: 'chain', icon: 'metro',
       desc: 'Chain cap +1 (up to +4).' },
@@ -111,6 +113,30 @@ window.FTD = window.FTD || {};
       desc: 'Matched Feed heals 4 instead of 2.' },
     { id: 'extrapocket',name:'Extra Pocket',   family: 'feed',  icon: 'pocket',
       desc: '+1 discard every duel.' },
+    { id: 'courtier',  name: "Courtier's Fan", family: 'chain', icon: 'fan',
+      desc: 'Royal Court gives +2 more Mult.' },
+    { id: 'soupspoon', name: 'Soup Spoon',     family: 'chain', icon: 'spoon',
+      desc: 'Lowball gives +2 more Mult.' },
+    { id: 'abacus',    name: 'Brass Abacus',   family: 'chain', icon: 'abacus',
+      desc: 'Even, Odd and Prime Ranks give +1 more Mult.' },
+    { id: 'banister',  name: 'Banister',       family: 'chain', icon: 'banister',
+      desc: 'Sequence and Staircase give +1 more Mult.' },
+    { id: 'cushion',   name: 'Thick Cushion',  family: 'guard', icon: 'cushion',
+      desc: 'Iron Wall blocks +5 more.' },
+    { id: 'featherfan',name: 'Feather Fan',    family: 'guard', icon: 'feather',
+      desc: 'Feather Guard heals +3 more.' },
+    { id: 'warmtowel', name: 'Warm Towel',     family: 'guard', icon: 'towel',
+      desc: 'Guarding heals 2.' },
+    { id: 'piggyvault',name: 'Piggy Vault',    family: 'guard', icon: 'vault',
+      desc: 'Overguard pays +4 more gold.' },
+    { id: 'peppermill',name: 'Pepper Mill',    family: 'feed',  icon: 'pepper',
+      desc: 'Spicy Feed cuts intent by 3 more.' },
+    { id: 'honeyjar',  name: 'Honey Jar',      family: 'feed',  icon: 'honey',
+      desc: 'Sweet Feed heals +3 more.' },
+    { id: 'silkpurse', name: 'Silk Purse',     family: 'feed',  icon: 'purse',
+      desc: 'Royal Feed pays +4 more gold.' },
+    { id: 'stepladder',name: 'Step Ladder',    family: 'feed',  icon: 'ladder',
+      desc: 'Ladder Feed starts your Chain at 2.' },
   ];
   F.charmById = function (id) {
     for (var i = 0; i < F.CHARMS.length; i++) if (F.CHARMS[i].id === id) return F.CHARMS[i];
@@ -124,6 +150,16 @@ window.FTD = window.FTD || {};
       desc: 'Guard blocks +4 more again.' },
     { a: 'herbs',     b: 'napkin',  name: 'Bitter Herbs + Matched Napkin',
       desc: 'First feed combo each duel refunds a discard.' },
+    { a: 'courtier',  b: 'royal',   name: "Courtier's Fan + Royal Cushion",
+      desc: 'Face cards score +2 more chips.' },
+    { a: 'abacus',    b: 'banister',name: 'Brass Abacus + Banister',
+      desc: 'Staircase gives +1 more Mult.' },
+    { a: 'cushion',   b: 'apron',   name: 'Thick Cushion + Padded Apron',
+      desc: 'Guard blocks +4 more.' },
+    { a: 'peppermill',b: 'honeyjar',name: 'Pepper Mill + Honey Jar',
+      desc: 'Spicy or Sweet Feed also heals 2.' },
+    { a: 'soupspoon', b: 'warmmilk',name: 'Soup Spoon + Warm Milk',
+      desc: 'Playing a Lowball heals 2.' },
   ];
 
   // Boss relics: offered after duels 4 and 8 instead of a charm.
@@ -140,6 +176,16 @@ window.FTD = window.FTD || {};
       desc: 'Bank interest doubles, cap +6 gold.' },
     { id: 'mask',   name: 'Mirror Mask',  icon: 'mask',
       desc: 'Marrow cannot mirror your Chain.' },
+    { id: 'secondcrown', name: 'Second Crown', icon: 'crown',
+      desc: 'Royal Court and High Society give +2 more Mult.' },
+    { id: 'papermoon', name: 'Paper Moon', icon: 'moon',
+      desc: 'Lowball and Underdog hits land x1.3.' },
+    { id: 'anvil',  name: 'Pocket Anvil', icon: 'anvil',
+      desc: 'Iron Wall blocks +10 more.' },
+    { id: 'spicebox', name: 'Spice Box',  icon: 'spice',
+      desc: 'Feed combo numbers grow by 2 (cuts, heals, gold).' },
+    { id: 'hourglass', name: 'Brass Hourglass', icon: 'hourglass',
+      desc: 'FULL FEAST arms one Chain step earlier.' },
   ];
   F.relicById = function (id) {
     for (var i = 0; i < F.RELICS.length; i++) if (F.RELICS[i].id === id) return F.RELICS[i];
@@ -159,6 +205,65 @@ window.FTD = window.FTD || {};
     { id: 'mirror',      name: 'Mirror Mirror',  desc: 'Play a Mirror hand (same tier twice).' },
     { id: 'foilrush',    name: 'Foil Rush',      desc: 'Score with 3 foil cards in one hand.' },
     { id: 'endless',     name: 'Endless Appetite', desc: 'Clear a full Endless loop.' },
+    { id: 'royalcourt',  name: 'Royal Court',    desc: 'Score with Jack, Queen and King together.' },
+    { id: 'lowball',     name: 'Lowball',        desc: 'Score a hand where every card is 7 or lower.' },
+    { id: 'bookends',    name: 'Bookends',       desc: 'Score a 2 and an Ace in the same hand.' },
+    { id: 'staircase',   name: 'Staircase',      desc: 'Score four ranks in a row without a Straight.' },
+    { id: 'monochrome',  name: 'Monochrome',     desc: 'Score four cards of one colour, no Flush.' },
+    { id: 'spicyfeed',   name: 'Spicy Feed',     desc: 'Discard three face cards at the dealer.' },
+    { id: 'sweetfeed',   name: 'Sweet Feed',     desc: 'Discard only low cards and heal.' },
+    { id: 'ironwall',    name: 'Iron Wall',      desc: 'Guard with four or five cards at once.' },
+  ];
+
+  // ---- Combo rules: pattern bonuses on top of the poker hand. ----
+  // detectPlayCombos (engine.js) reads this table; the Playbook prints it.
+  F.COMBOS = [
+    { key: 'royalcourt',  name: 'Royal Court',  mult: 2, desc: 'Jack, Queen and King all score.' },
+    { key: 'lowball',     name: 'Lowball',      mult: 2, desc: 'Every scoring card is 7 or lower (3+ cards).' },
+    { key: 'eventable',   name: 'Even Table',   mult: 1, desc: 'Every scoring rank is even (3+ cards).' },
+    { key: 'oddtable',    name: 'Odd Table',    mult: 1, desc: 'Every scoring rank is odd (3+ cards).' },
+    { key: 'primeranks',  name: 'Prime Ranks',  mult: 1, desc: 'Every scoring rank is prime: 2, 3, 5, 7, J, K.' },
+    { key: 'bookends',    name: 'Bookends',     mult: 2, desc: 'A 2 and an Ace both score.' },
+    { key: 'cleanplate',  name: 'Clean Plate',  mult: 1, desc: 'Play five cards and all five score.' },
+    { key: 'staircase',   name: 'Staircase',    mult: 1, desc: 'Four ranks in a row score, on top of Sequence.' },
+    { key: 'secondsuit',  name: 'Second Suit',  mult: 1, desc: 'Scoring cards use exactly two suits (4+ cards).' },
+    { key: 'monochrome',  name: 'Monochrome',   mult: 1, desc: 'Four scoring cards, all red or all black, no Flush.' },
+    { key: 'highsociety', name: 'High Society', mult: 1, desc: 'Every scoring card is 10 or higher (3+ cards).' },
+    { key: 'underdog',    name: 'Underdog',     mult: 3, desc: 'A lone High Card of 8 or lower still bites.' },
+  ];
+  F.comboByKey = function (key) {
+    for (var i = 0; i < F.COMBOS.length; i++) if (F.COMBOS[i].key === key) return F.COMBOS[i];
+    return null;
+  };
+  // Feed combos: what your discard pile does to the dealer (and you).
+  F.FEED_COMBOS = [
+    { key: 'poison',  name: 'Poisoned Feed', desc: 'Discard 3+ of one suit: intent -2.' },
+    { key: 'matched', name: 'Matched Feed',  desc: 'Discard a pair of ranks: heal 2.' },
+    { key: 'cursed',  name: 'Cursed Feed',   desc: 'Discard the Cursed Crumb: intent -4, heal 2.' },
+    { key: 'spicy',   name: 'Spicy Feed',    desc: 'Discard 3+ face cards: intent -3.' },
+    { key: 'sweet',   name: 'Sweet Feed',    desc: 'Discard 3+ cards, all 5 or lower: heal 3.' },
+    { key: 'royal',   name: 'Royal Feed',    desc: 'Discard an Ace and a King: gain 4 gold.' },
+    { key: 'ladder',  name: 'Ladder Feed',   desc: 'Discard 3+ ranks in a row: your Chain survives.' },
+  ];
+  // Guard combos: blocking with intent, not just cards.
+  F.GUARD_COMBOS = [
+    { key: 'perfect',   name: 'Perfect Guard', desc: 'Block the intent almost exactly: heal, steal a stash card back.' },
+    { key: 'ironwall',  name: 'Iron Wall',     desc: 'Guard with 4-5 cards: block +5 more.' },
+    { key: 'feather',   name: 'Feather Guard', desc: 'Perfect Guard with 2 cards or fewer: heal +2 more.' },
+    { key: 'overguard', name: 'Overguard',     desc: 'Block beats intent by 10+: gain 3 gold.' },
+  ];
+  // Counter-gimmicks: how late dealers answer your favourite tricks.
+  F.GIMMICKS = [
+    { key: 'suitlock',  name: 'Suit Lock',    desc: 'Opal halves your most-played suit.' },
+    { key: 'thief',     name: 'Discard Thief',desc: 'Rook steals your first discard into his hand.' },
+    { key: 'mirror',    name: 'Mirror Chain', desc: 'Marrow adds your Chain to his intent.' },
+    { key: 'audit',     name: 'Gold Tithe',   desc: 'The Auditor taxes 10 gold, then rotates weakness.' },
+    { key: 'crumbtax',  name: 'Crumb Tax',    desc: 'Madame Miette halves every feed heal.' },
+    { key: 'luck',      name: 'Lucky Third',  desc: 'Jinx strikes +3 harder every third turn.' },
+    { key: 'confess',   name: 'Confession',   desc: 'Sister Sable: guarding doubles her Hunger.' },
+    { key: 'interest',  name: 'Interest Tax', desc: 'Mother Ledger: holding 20+ gold, intent +2.' },
+    { key: 'thorns',    name: 'Thorns',       desc: 'Baron Bramble pricks you for 2 when you play five cards.' },
+    { key: 'houseedge', name: 'House Edge',   desc: 'THE HOUSE halves your weakness bonus.' },
   ];
 
   // ---- Table skins: material identity, not just a colour swap. ----
@@ -345,6 +450,7 @@ window.FTD = window.FTD || {};
     { id: 'endless', name: 'Endless',     desc: 'The ladder loops. Dealers grow +25% HP each loop.' },
     { id: 'bossrush',name: 'Boss Rush',   desc: 'Only the four gimmick dealers. Short and rude.' },
     { id: 'puzzle',  name: 'Puzzle Duel', desc: 'The Auditor, phase 2. Win in 4 turns or fall.' },
+    { id: 'gauntlet',name: 'Gauntlet',    desc: 'No healing between duels. Coins pay double.' },
   ];
 
   // Table talk: intro + event reactions, one line each.
@@ -359,16 +465,21 @@ window.FTD = window.FTD || {};
     thief:   ['Snatched. Thank you kindly.'],
     phase2:  ['The audit deepens. Weakness rotates now.'],
     guard:   ['Hiding behind cards again?', 'Guard all you like. Hunger grows.'],
+    spicy:   ['Too much pepper. Too much pepper!', 'My tongue is on fire.'],
+    sweet:   ['Sweet crumbs. You keep the good part, I see.'],
+    royalfeed:['An Ace AND a King? Generous. Suspicious.'],
+    ladder:  ['You threw away a staircase. Bold.'],
     win:     ['Fine. Take your seat money and go.'],
   };
 
   F.TUNE = {
-    playerHp: 80, healBetween: 31, handSize: 8, playMax: 5,
+    playerHp: 80, healBetween: 25, handSize: 8, playMax: 5,
     discardsPerDuel: 3, dealerHand: 5,
-    playerDamageDiv: 10, dealerDamageDiv: 20,
+    playerDamageDiv: 10, dealerDamageDiv: 13,
     goldCap: 6, shopHeal: 40, shopDiscard: 35, shopSmith: 28, shopReroll: 12,
     wagerStake: 10, wagerPay: 20, wagerTurns: 4,
     sculptCost: 15, tipCost: 8, loanGold: 20, loanRepay: 26,
+    bribeCost: 22, trainCost: 30,
     coinDuelWin: 25, coinRunWin: 150, coinDaily: 50, coinAchievement: 30,
     startCoins: 200,
   };
